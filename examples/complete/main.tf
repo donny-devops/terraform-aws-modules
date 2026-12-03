@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
     aws = {
@@ -100,10 +100,10 @@ module "serverless_api" {
 
   dynamodb_tables = {
     items = {
-      hash_key  = "PK"
-      hash_type = "S"
-      range_key = "SK"
-      range_type = "S"
+      hash_key      = "PK"
+      hash_type     = "S"
+      range_key     = "SK"
+      range_type    = "S"
       ttl_attribute = "ExpiresAt"
       gsis = [
         {

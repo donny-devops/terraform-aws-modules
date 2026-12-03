@@ -1,23 +1,10 @@
-terraform {
-  required_version = ">= 1.5.0"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0"
-    }
-  }
-}
-
-data "aws_region" "current" {}
-
 # ─────────────────────────────────────────────────────────────────────────────
 # ECS Cluster & Fargate Service using terraform-aws-modules/ecs/aws
 # ─────────────────────────────────────────────────────────────────────────────
 
 module "ecs" {
   source  = "terraform-aws-modules/ecs/aws"
-  version = "~> 5.11"
+  version = "~> 5.12"
 
   cluster_name = var.name
 
@@ -88,6 +75,10 @@ module "ecs" {
       }
 
       subnet_ids = var.subnet_ids
+
+      # Additional security groups to attach to the task ENIs alongside the
+      # security group this module creates for ALB ingress.
+      security_group_ids = var.security_group_ids
 
       security_group_rules = {
         alb_ingress = {

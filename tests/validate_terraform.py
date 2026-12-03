@@ -23,7 +23,9 @@ def main():
         target_path = os.path.join(root, directory)
         if not os.path.exists(target_path):
             continue
-        for r, _, files in os.walk(target_path):
+        for r, dirs, files in os.walk(target_path):
+            # Skip downloaded provider/module cache from local `terraform init`
+            dirs[:] = [d for d in dirs if d != ".terraform"]
             for f in files:
                 if f.endswith(".tf"):
                     full_path = os.path.join(r, f)

@@ -28,7 +28,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.7.5"
+          terraform_version: "1.10.5"
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive -diff
@@ -80,7 +80,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.7.5"
+          terraform_version: "1.10.5"
 
       - name: Terraform Init & Validate
         run: |
@@ -89,8 +89,33 @@ jobs:
           terraform validate
 
   unit-tests:
-    name: Native Terraform Unit Tests
+    name: Native Terraform Unit Tests (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: bootstrap
+            directory: bootstrap
+            filter: validate_bootstrap
+          - suite: container-service
+            directory: modules/container-service
+            filter: validate_container_service
+          - suite: serverless-api
+            directory: modules/serverless-api
+            filter: validate_serverless
+          - suite: static-website-cdn
+            directory: modules/static-website-cdn
+            filter: validate_static_website
+          - suite: vpc
+            directory: modules/vpc
+            filter: validate_vpc
+          - suite: wafv2-secops
+            directory: modules/wafv2-secops
+            filter: validate_wafv2
+          - suite: environments-dev
+            directory: environments/dev
+            filter: validate_dev
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -98,25 +123,13 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.7.5"
+          terraform_version: "1.10.5"
 
-      - name: Run Unit Tests on Bootstrap Stack
+      - name: Run Unit Tests
         run: |
-          cd bootstrap
+          cd ${{ matrix.directory }}
           terraform init -backend=false
-          terraform test -test-directory=../tests -filter=validate_bootstrap
-
-      - name: Run Unit Tests on Container Service Module
-        run: |
-          cd modules/container-service
-          terraform init -backend=false
-          terraform test -test-directory=../../tests -filter=validate_container_service
-
-      - name: Run Unit Tests on Environments
-        run: |
-          cd environments/dev
-          terraform init -backend=false
-          terraform test -test-directory=../../tests -filter=validate_dev
+          terraform test -test-directory="$GITHUB_WORKSPACE/tests" -filter=${{ matrix.filter }}
 
   security-scan:
     name: Trivy & Secret Detection

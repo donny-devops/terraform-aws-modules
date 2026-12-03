@@ -152,16 +152,16 @@ module "alb" {
 module "container_app" {
   source = "../../modules/container-service"
 
-  name               = local.name
-  vpc_id             = module.vpc.vpc_id
-  subnet_ids         = module.vpc.private_subnets
-  container_image    = var.container_image
-  container_port     = var.container_port
-  cpu                = 1024 # 1 vCPU
-  memory             = 2048 # 2 GB
-  desired_count      = 4
-  min_capacity       = 2
-  max_capacity       = 20
+  name                             = local.name
+  vpc_id                           = module.vpc.vpc_id
+  subnet_ids                       = module.vpc.private_subnets
+  container_image                  = var.container_image
+  container_port                   = var.container_port
+  cpu                              = 1024 # 1 vCPU
+  memory                           = 2048 # 2 GB
+  desired_count                    = 4
+  min_capacity                     = 2
+  max_capacity                     = 20
   target_group_arn                 = module.alb.target_groups["ecs_prod_app"].arn
   ingress_source_security_group_id = module.alb_sg.security_group_id
   enable_autoscaling               = true
@@ -203,13 +203,13 @@ module "rds" {
   vpc_security_group_ids = [module.db_sg.security_group_id]
 
   # Production High Availability and Durability
-  multi_az                      = true
-  deletion_protection           = true
-  skip_final_snapshot           = false
-  final_snapshot_identifier     = "${local.name}-final-snapshot"
-  backup_retention_period       = 30
-  performance_insights_enabled  = true
-  auto_minor_version_upgrade    = true
+  multi_az                         = true
+  deletion_protection              = true
+  skip_final_snapshot              = false
+  final_snapshot_identifier_prefix = "final-snapshot"
+  backup_retention_period          = 30
+  performance_insights_enabled     = true
+  auto_minor_version_upgrade       = true
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -52,8 +52,30 @@ resource "aws_wafv2_web_acl" "secops_acl" {
   }
 
   rule {
-    name     = "RateLimitRule"
+    name     = "AWSManagedRulesAmazonIpReputationList"
     priority = 3
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesAmazonIpReputationList"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.name}-ip-reputation"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "RateLimitRule"
+    priority = 4
 
     action {
       block {}
@@ -79,5 +101,8 @@ resource "aws_wafv2_web_acl" "secops_acl" {
     sampled_requests_enabled   = true
   }
 
-  tags = var.tags
+  tags = merge(
+    { Name = "${var.name}-waf", ManagedBy = "terraform" },
+    var.tags,
+  )
 }

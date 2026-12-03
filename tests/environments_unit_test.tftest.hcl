@@ -49,3 +49,23 @@ run "validate_prod_environment_override" {
     error_message = "Prod VPC CIDR should match isolated range"
   }
 }
+
+run "validate_dev_rejects_invalid_cidr" {
+  command = plan
+
+  variables {
+    vpc_cidr = "10.0.0.0/33"
+  }
+
+  expect_failures = [var.vpc_cidr]
+}
+
+run "validate_dev_rejects_port_zero" {
+  command = plan
+
+  variables {
+    container_port = 0
+  }
+
+  expect_failures = [var.container_port]
+}

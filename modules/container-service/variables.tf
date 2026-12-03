@@ -146,9 +146,14 @@ variable "ingress_source_security_group_id" {
 }
 
 variable "security_group_ids" {
-  description = "Security group IDs to associate with the ECS task ENIs."
+  description = "Additional security group IDs to associate with the ECS task ENIs, alongside the security group created for ALB ingress."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for sg in var.security_group_ids : can(regex("^sg-[0-9a-f]{8,17}$", sg))])
+    error_message = "All security_group_ids must be valid security group ids (sg-...)."
+  }
 }
 
 variable "environment_variables" {
@@ -164,6 +169,14 @@ variable "secrets" {
     valueFrom = string
   }))
   default = []
+
+  validation {
+    condition = alltrue([
+      for s in var.secrets :
+      length(trimspace(s.name)) > 0 && length(trimspace(s.valueFrom)) > 0
+    ])
+    error_message = "Each secret requires a non-empty name and valueFrom."
+  }
 }
 
 variable "enable_autoscaling" {

@@ -40,5 +40,3 @@ output "api_id" {
     : try(aws_api_gateway_rest_api.rest[0].id, null)
   )
 }
-
-data "aws_region" "current" {}

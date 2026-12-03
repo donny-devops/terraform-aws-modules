@@ -231,3 +231,17 @@ resource "aws_route53_record" "aliases" {
     evaluate_target_health = false
   }
 }
+
+resource "aws_route53_record" "aliases_ipv6" {
+  for_each = local.use_custom_domain && var.hosted_zone_id != null ? toset(var.aliases) : toset([])
+
+  zone_id = var.hosted_zone_id
+  name    = each.value
+  type    = "AAAA"
+
+  alias {
+    name                   = aws_cloudfront_distribution.this.domain_name
+    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
+    evaluate_target_health = false
+  }
+}

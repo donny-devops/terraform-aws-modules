@@ -46,3 +46,33 @@ run "validate_github_oidc_toggle" {
     error_message = "GitHub repo must be formatted as 'owner/repo'"
   }
 }
+
+run "validate_bootstrap_rejects_invalid_repo" {
+  command = plan
+
+  variables {
+    github_repo = "not-a-repo"
+  }
+
+  expect_failures = [var.github_repo]
+}
+
+run "validate_bootstrap_rejects_uppercase_bucket_prefix" {
+  command = plan
+
+  variables {
+    bucket_prefix = "StateBucket"
+  }
+
+  expect_failures = [var.bucket_prefix]
+}
+
+run "validate_bootstrap_rejects_short_lock_table_name" {
+  command = plan
+
+  variables {
+    lock_table_name = "ab"
+  }
+
+  expect_failures = [var.lock_table_name]
+}

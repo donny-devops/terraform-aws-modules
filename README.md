@@ -29,24 +29,23 @@ Each module aims to be:
 ```
 terraform-aws-modules/
 ├── modules/
-│   ├── networking/          # vpc, subnet, vpc_endpoints
-│   ├── security/             # iam_role, iam_policy, security_group
-│   ├── compute/              # ec2, asg, ecs_service
-│   ├── storage/              # s3_bucket, rds_instance, dynamodb_table
-│   └── observability/        # cloudwatch_log_group, cloudwatch_alarms
+│   ├── vpc/                   # VPC, public/private subnets, IGW, NAT gateways, route tables
+│   ├── container-service/     # ECS Fargate service (wraps terraform-aws-modules/ecs)
+│   ├── serverless-api/        # Lambda + API Gateway (HTTP or REST) + DynamoDB
+│   ├── static-website-cdn/    # S3 origin + CloudFront + optional Route53/ACM
+│   └── wafv2-secops/          # WAFv2 Web ACL with managed rule groups + rate limiting
+├── bootstrap/                 # S3 state bucket, DynamoDB lock table, optional GitHub OIDC
+├── environments/
+│   ├── dev/                   # dev stack (single NAT gateway, small RDS)
+│   └── prod/                  # prod stack (multi-AZ, HTTPS, flow logs)
 ├── examples/
-│   ├── single-vpc/
-│   ├── ecs-service/
-│   └── static-site-s3-cloudfront/
-└── environments/
-    ├── dev/
-    ├── stage/
-    └── prod/
+│   └── complete/              # end-to-end composition of all local modules
+└── tests/                     # terraform test suites + static HCL syntax checks
 ```
 
 ## Requirements
 
-- Terraform CLI 1.5+
+- Terraform CLI 1.10+ (modules use cross-variable validation rules, stable since 1.10)
 - AWS account and credentials (IAM user or role)
 - Optional: `tflint`, `checkov` / `tfsec`, `pre-commit`
 

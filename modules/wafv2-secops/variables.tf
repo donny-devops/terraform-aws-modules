@@ -3,8 +3,8 @@ variable "name" {
   type        = string
 
   validation {
-    condition     = length(trimspace(var.name)) > 0
-    error_message = "name must be a non-empty string."
+    condition     = length(trimspace(var.name)) > 0 && length(var.name) <= 128
+    error_message = "name must be a non-empty string of at most 128 characters (WAFv2 name limit)."
   }
 }
 
