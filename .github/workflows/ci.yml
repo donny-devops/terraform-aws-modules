@@ -91,7 +91,10 @@ jobs:
           - "bootstrap"
           - "modules/container-service"
           - "modules/serverless-api"
-          - "modules/static-website-cdn"
+          # modules/static-website-cdn declares `configuration_aliases`
+          # (aws.us_east_1), which `terraform validate` cannot resolve when the
+          # module is the root. It is validated through examples/complete,
+          # which passes both provider configurations.
           - "modules/vpc"
           - "modules/wafv2-secops"
           - "environments/dev"
