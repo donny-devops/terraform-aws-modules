@@ -9,6 +9,9 @@ variable "name" {
   }
 }
 
+# Not referenced yet: the ECS service security group derives its VPC from
+# subnet_ids. Kept so existing callers do not break.
+# tflint-ignore: terraform_unused_declarations
 variable "vpc_id" {
   description = "The ID of the VPC where the ECS service will run."
   type        = string

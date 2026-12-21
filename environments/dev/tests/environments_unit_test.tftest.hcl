@@ -9,6 +9,18 @@ mock_provider "aws" {
 }
 mock_provider "random" {}
 
+# The ECS module inside container-service cannot be planned against a mock
+# provider (it needs real IAM policy JSON), so stub the wrapper's outputs.
+override_module {
+  target = module.container_app
+  outputs = {
+    cluster_id   = "arn:aws:ecs:us-east-1:123456789012:cluster/cloud-platform-dev"
+    cluster_arn  = "arn:aws:ecs:us-east-1:123456789012:cluster/cloud-platform-dev"
+    cluster_name = "cloud-platform-dev"
+    services     = {}
+  }
+}
+
 variables {
   aws_region      = "us-east-1"
   project_name    = "cloud-platform"

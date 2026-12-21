@@ -2,6 +2,19 @@
 
 mock_provider "aws" {}
 
+# The upstream ECS module cannot be planned against a mock provider (it needs
+# real IAM policy JSON and known container definitions), so stub its outputs
+# and exercise this module's own inputs and validation rules.
+override_module {
+  target = module.ecs
+  outputs = {
+    cluster_id   = "arn:aws:ecs:us-east-1:123456789012:cluster/test-service"
+    cluster_arn  = "arn:aws:ecs:us-east-1:123456789012:cluster/test-service"
+    cluster_name = "test-service"
+    services     = {}
+  }
+}
+
 variables {
   name                             = "test-service"
   vpc_id                           = "vpc-12345678"

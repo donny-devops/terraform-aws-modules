@@ -203,13 +203,13 @@ module "rds" {
   vpc_security_group_ids = [module.db_sg.security_group_id]
 
   # Production High Availability and Durability
-  multi_az                     = true
-  deletion_protection          = true
-  skip_final_snapshot          = false
-  final_snapshot_identifier    = "${local.name}-final-snapshot"
-  backup_retention_period      = 30
-  performance_insights_enabled = true
-  auto_minor_version_upgrade   = true
+  multi_az                         = true
+  deletion_protection              = true
+  skip_final_snapshot              = false
+  final_snapshot_identifier_prefix = "${local.name}-final"
+  backup_retention_period          = 30
+  performance_insights_enabled     = true
+  auto_minor_version_upgrade       = true
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
