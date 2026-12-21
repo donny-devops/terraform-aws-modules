@@ -9,51 +9,73 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
-  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Cross-variable validation blocks in the modules require Terraform >= 1.9.
+  TERRAFORM_VERSION: "1.9.8"
+  TF_IN_AUTOMATION: "true"
 
 jobs:
   format-and-lint:
     name: Format & TFLint Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@fa2e9d605c4eeb9fcad4c99c224cee0c6c7f3594 # v2.16.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive -diff
 
-      - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+      - name: Cache TFLint plugins
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          tflint_version: "v0.50.3"
+          path: ~/.tflint.d/plugins
+          key: tflint-${{ runner.os }}-${{ hashFiles('.tflint.hcl') }}
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4.1.1
+        with:
+          tflint_version: "v0.66.0"
 
       - name: Initialize & Run TFLint
+        env:
+          # Avoid anonymous GitHub API rate limits when downloading the AWS ruleset.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          tflint --init
-          tflint -f compact --recursive
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint -f compact --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
 
   syntax-check:
     name: Static Python HCL Validation
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Run validate_terraform.py
         run: python tests/validate_terraform.py
@@ -61,6 +83,7 @@ jobs:
   validate-stacks:
     name: Validate Matrix (${{ matrix.directory }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -73,62 +96,70 @@ jobs:
           - "modules/wafv2-secops"
           - "environments/dev"
           - "environments/prod"
+          - "examples/complete"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform Init & Validate
+        working-directory: ${{ matrix.directory }}
         run: |
-          cd ${{ matrix.directory }}
-          terraform init -backend=false
+          terraform init -backend=false -input=false
           terraform validate
 
   unit-tests:
-    name: Native Terraform Unit Tests
+    name: Terraform Tests (${{ matrix.directory }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each directory holds its own tests/ folder; `terraform test` only
+        # discovers test files local to the configuration under test.
+        directory:
+          - "bootstrap"
+          - "modules/container-service"
+          - "environments/dev"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
-      - name: Run Unit Tests on Bootstrap Stack
+      - name: Terraform Init & Test
+        working-directory: ${{ matrix.directory }}
         run: |
-          cd bootstrap
-          terraform init -backend=false
-          terraform test -test-directory=../tests -filter=validate_bootstrap
-
-      - name: Run Unit Tests on Container Service Module
-        run: |
-          cd modules/container-service
-          terraform init -backend=false
-          terraform test -test-directory=../../tests -filter=validate_container_service
-
-      - name: Run Unit Tests on Environments
-        run: |
-          cd environments/dev
-          terraform init -backend=false
-          terraform test -test-directory=../../tests -filter=validate_dev
+          terraform init -backend=false -input=false
+          terraform test
 
   security-scan:
     name: Trivy & Secret Detection
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists PR commits
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Run Trivy Security Vulnerability Scanner
-        uses: aquasecurity/trivy-action@master
+      - name: Run Trivy IaC misconfiguration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "config"
           hide-progress: true
@@ -137,6 +168,6 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Gitleaks Secret Detector
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

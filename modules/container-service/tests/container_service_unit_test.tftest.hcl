@@ -3,16 +3,16 @@
 mock_provider "aws" {}
 
 variables {
-  name             = "test-service"
-  vpc_id           = "vpc-12345678"
-  subnet_ids       = ["subnet-11111111", "subnet-22222222"]
-  container_image  = "public.ecr.aws/docker/library/httpd:alpine"
-  container_port   = 80
+  name                             = "test-service"
+  vpc_id                           = "vpc-12345678"
+  subnet_ids                       = ["subnet-11111111", "subnet-22222222"]
+  container_image                  = "public.ecr.aws/docker/library/httpd:alpine"
+  container_port                   = 80
   target_group_arn                 = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/test-tg/1234567890123456"
   ingress_source_security_group_id = "sg-0123456789abcdef0"
   desired_count                    = 2
-  min_capacity     = 1
-  max_capacity     = 6
+  min_capacity                     = 1
+  max_capacity                     = 6
 }
 
 run "validate_container_service_defaults" {

@@ -1,7 +1,17 @@
 # Tests for bootstrap module using Terraform 1.7+ mock provider
 
 mock_provider "aws" {}
-mock_provider "tls" {}
+mock_provider "tls" {
+  mock_data "tls_certificate" {
+    defaults = {
+      certificates = [
+        {
+          sha1_fingerprint = "6938fd4d98bab03faadb97b34396831e3780aea1"
+        }
+      ]
+    }
+  }
+}
 
 variables {
   aws_region      = "us-east-1"

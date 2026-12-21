@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "terraform"
+    directories:
+      - "/bootstrap"
+      - "/environments/dev"
+      - "/environments/prod"
+      - "/examples/complete"
+      - "/modules/container-service"
+      - "/modules/serverless-api"
+      - "/modules/static-website-cdn"
+      - "/modules/vpc"
+      - "/modules/wafv2-secops"
+    schedule:
+      interval: "weekly"
+    groups:
+      terraform:
+        patterns: ["*"]

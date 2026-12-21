@@ -1,6 +1,12 @@
 # Tests for dev and prod environment variables and configuration logic
 
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_availability_zones" {
+    defaults = {
+      names = ["us-east-1a", "us-east-1b", "us-east-1c"]
+    }
+  }
+}
 mock_provider "random" {}
 
 variables {
