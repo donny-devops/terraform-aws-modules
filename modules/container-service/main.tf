@@ -5,7 +5,7 @@ terraform {
     # terraform-aws-modules/ecs ~> 5.x uses arguments removed in AWS provider 6.x
     aws = {
       source  = "hashicorp/aws"
-      version = ">= 5.0, < 6.0"
+      version = ">= 5.0, < 6.76"
     }
   }
 }
@@ -16,7 +16,7 @@ terraform {
 
 module "ecs" {
   source  = "terraform-aws-modules/ecs/aws"
-  version = "~> 5.11"
+  version = "~> 7.9"
 
   cluster_name = var.name
 

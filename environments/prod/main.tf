@@ -17,7 +17,7 @@ resource "random_id" "suffix" {
 
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.8"
+  version = "~> 6.9"
 
   name = "${local.name}-vpc"
   cidr = var.vpc_cidr
@@ -51,7 +51,7 @@ module "vpc" {
 
 module "alb_sg" {
   source  = "terraform-aws-modules/security-group/aws"
-  version = "~> 5.1"
+  version = "~> 6.0"
 
   name        = "${local.name}-alb-sg"
   description = "Security group for public production ALB"
@@ -65,7 +65,7 @@ module "alb_sg" {
 
 module "db_sg" {
   source  = "terraform-aws-modules/security-group/aws"
-  version = "~> 5.1"
+  version = "~> 6.0"
 
   name        = "${local.name}-db-sg"
   description = "Security group for production database tier"
@@ -87,7 +87,7 @@ module "db_sg" {
 
 module "alb" {
   source  = "terraform-aws-modules/alb/aws"
-  version = "~> 9.9"
+  version = "~> 10.5"
 
   name    = "${local.name}-alb"
   vpc_id  = module.vpc.vpc_id
@@ -180,7 +180,7 @@ module "container_app" {
 
 module "rds" {
   source  = "terraform-aws-modules/rds/aws"
-  version = "~> 6.5"
+  version = "~> 7.2"
 
   identifier = "${local.name}-postgres"
 
@@ -218,7 +218,7 @@ module "rds" {
 
 module "s3_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "~> 4.1"
+  version = "~> 5.18"
 
   bucket = "${local.name}-assets-${random_id.suffix.hex}"
 
