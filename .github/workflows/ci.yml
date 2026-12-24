@@ -173,7 +173,7 @@ jobs:
           scan-type: "config"
           hide-progress: true
           format: "table"
-          exit-code: "0" # Audit mode for PR feedback
+          exit-code: "1" # Fail CI on CRITICAL/HIGH findings
           severity: "CRITICAL,HIGH"
 
       - name: Gitleaks Secret Detector
