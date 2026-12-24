@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Cross-variable validation blocks in the modules require Terraform >= 1.9.
-  TERRAFORM_VERSION: "1.9.8"
+  # The RDS module used by the environments requires Terraform >= 1.11.1.
+  TERRAFORM_VERSION: "1.11.4"
   TF_IN_AUTOMATION: "true"
 
 jobs:
