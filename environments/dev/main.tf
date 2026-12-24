@@ -156,7 +156,7 @@ module "container_app" {
 
 module "rds" {
   source  = "terraform-aws-modules/rds/aws"
-  version = "~> 6.5"
+  version = "~> 7.2"
 
   identifier = "${local.name}-postgres"
 
