@@ -17,7 +17,7 @@ resource "random_id" "suffix" {
 
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.8"
+  version = "~> 6.9"
 
   name = "${local.name}-vpc"
   cidr = var.vpc_cidr
