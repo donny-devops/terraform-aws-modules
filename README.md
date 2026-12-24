@@ -49,7 +49,7 @@ and use mock providers, so they need no AWS credentials.
 
 ## Requirements
 
-- Terraform CLI **1.9+** (modules use cross-variable `validation` blocks)
+- Terraform CLI **1.9+** (modules use cross-variable `validation` blocks); the production environment requires **1.11.1+**
 - AWS provider 5.x
 - AWS credentials only for `plan`/`apply` (not for `validate` or `test`)
 - Optional: `tflint`, `trivy`
