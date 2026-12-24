@@ -2,7 +2,6 @@ terraform {
   required_version = ">= 1.9.0"
 
   required_providers {
-    # terraform-aws-modules/ecs ~> 5.x uses arguments removed in AWS provider 6.x
     aws = {
       source  = "hashicorp/aws"
       version = ">= 5.0, < 6.76"
@@ -21,16 +20,13 @@ module "ecs" {
   cluster_name = var.name
 
   # Capacity providers: Fargate primary
-  fargate_capacity_providers = {
+  cluster_capacity_providers = ["FARGATE", "FARGATE_SPOT"]
+  default_capacity_provider_strategy = {
     FARGATE = {
-      default_capacity_provider_strategy = {
-        weight = 100
-      }
+      weight = 100
     }
     FARGATE_SPOT = {
-      default_capacity_provider_strategy = {
-        weight = 0
-      }
+      weight = 0
     }
   }
 
@@ -52,7 +48,7 @@ module "ecs" {
           essential = true
           image     = var.container_image
 
-          port_mappings = [
+          portMappings = [
             {
               name          = var.name
               containerPort = var.container_port
@@ -74,7 +70,7 @@ module "ecs" {
           create_cloudwatch_log_group            = true
           cloudwatch_log_group_retention_in_days = 30
 
-          readonly_root_filesystem = false
+          readonlyRootFilesystem = false
         }
       }
 
@@ -89,25 +85,25 @@ module "ecs" {
       subnet_ids         = var.subnet_ids
       security_group_ids = var.security_group_ids
 
-      security_group_rules = {
+      security_group_ingress_rules = {
         alb_ingress = {
-          type                     = "ingress"
-          from_port                = var.container_port
-          to_port                  = var.container_port
-          protocol                 = "tcp"
-          description              = "Allow inbound only from the load balancer security group"
-          source_security_group_id = var.ingress_source_security_group_id
+          from_port                    = var.container_port
+          to_port                      = var.container_port
+          ip_protocol                  = "tcp"
+          description                  = "Allow inbound only from the load balancer security group"
+          referenced_security_group_id = var.ingress_source_security_group_id
         }
+      }
+
+      security_group_egress_rules = {
         egress_all = {
-          type        = "egress"
-          from_port   = 0
-          to_port     = 0
-          protocol    = "-1"
-          cidr_blocks = ["0.0.0.0/0"]
+          ip_protocol = "-1"
+          cidr_ipv4   = "0.0.0.0/0"
         }
       }
 
       # Optional Autoscaling (Scale out on high CPU/Memory)
+      enable_autoscaling       = var.enable_autoscaling
       autoscaling_min_capacity = var.min_capacity
       autoscaling_max_capacity = var.max_capacity
       autoscaling_policies = var.enable_autoscaling ? {

@@ -73,3 +73,25 @@ run "validate_container_service_custom_scaling" {
     error_message = "Task memory allocation should match 1024 MiB"
   }
 }
+
+run "reject_invalid_cpu_memory_combination" {
+  command = plan
+
+  variables {
+    cpu    = 256
+    memory = 4096
+  }
+
+  expect_failures = [var.memory]
+}
+
+run "reject_desired_count_above_maximum" {
+  command = plan
+
+  variables {
+    desired_count = 7
+    max_capacity  = 6
+  }
+
+  expect_failures = [var.desired_count]
+}
