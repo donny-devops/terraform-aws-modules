@@ -21,16 +21,13 @@ module "ecs" {
   cluster_name = var.name
 
   # Capacity providers: Fargate primary
-  fargate_capacity_providers = {
+  cluster_capacity_providers = ["FARGATE", "FARGATE_SPOT"]
+  default_capacity_provider_strategy = {
     FARGATE = {
-      default_capacity_provider_strategy = {
-        weight = 100
-      }
+      weight = 100
     }
     FARGATE_SPOT = {
-      default_capacity_provider_strategy = {
-        weight = 0
-      }
+      weight = 0
     }
   }
 

@@ -50,10 +50,20 @@ module "alb_sg" {
   description = "Security group for public ALB"
   vpc_id      = module.vpc.vpc_id
 
-  ingress_cidr_blocks = ["0.0.0.0/0"]
-  ingress_rules       = ["http-80-tcp"]
+  ingress_rules = {
+    http = {
+      from_port = 80
+      to_port   = 80
+      cidr_ipv4 = "0.0.0.0/0"
+    }
+  }
 
-  egress_rules = ["all-all"]
+  egress_rules = {
+    all = {
+      ip_protocol = "-1"
+      cidr_ipv4   = "0.0.0.0/0"
+    }
+  }
 }
 
 module "db_sg" {
@@ -64,14 +74,20 @@ module "db_sg" {
   description = "Security group for database tier"
   vpc_id      = module.vpc.vpc_id
 
-  ingress_with_cidr_blocks = [
-    {
-      rule        = "postgresql-tcp"
-      cidr_blocks = var.vpc_cidr
+  ingress_rules = {
+    postgresql = {
+      from_port = 5432
+      to_port   = 5432
+      cidr_ipv4 = var.vpc_cidr
     }
-  ]
+  }
 
-  egress_rules = ["all-all"]
+  egress_rules = {
+    all = {
+      ip_protocol = "-1"
+      cidr_ipv4   = "0.0.0.0/0"
+    }
+  }
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -86,7 +102,7 @@ module "alb" {
   vpc_id  = module.vpc.vpc_id
   subnets = module.vpc.public_subnets
 
-  security_groups = [module.alb_sg.security_group_id]
+  security_groups = [module.alb_sg.id]
 
   listeners = {
     http = {
@@ -139,7 +155,7 @@ module "container_app" {
   min_capacity                     = 1
   max_capacity                     = 4
   target_group_arn                 = module.alb.target_groups["ecs_app"].arn
-  ingress_source_security_group_id = module.alb_sg.security_group_id
+  ingress_source_security_group_id = module.alb_sg.id
   enable_autoscaling               = true
 
   environment_variables = {
@@ -177,7 +193,7 @@ module "rds" {
   manage_master_user_password = true
 
   db_subnet_group_name   = module.vpc.database_subnet_group_name
-  vpc_security_group_ids = [module.db_sg.security_group_id]
+  vpc_security_group_ids = [module.db_sg.id]
 
   # Dev settings: single-AZ and fast tear-down
   multi_az            = false
