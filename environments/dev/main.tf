@@ -130,17 +130,17 @@ module "alb" {
 module "container_app" {
   source = "../../modules/container-service"
 
-  name               = local.name
-  vpc_id             = module.vpc.vpc_id
-  subnet_ids         = module.vpc.private_subnets
-  container_image    = var.container_image
-  container_port     = var.container_port
-  desired_count      = 2
-  min_capacity       = 1
-  max_capacity       = 4
-  target_group_arn                  = module.alb.target_groups["ecs_app"].arn
-  ingress_source_security_group_id  = module.alb_sg.security_group_id
-  enable_autoscaling                = true
+  name                             = local.name
+  vpc_id                           = module.vpc.vpc_id
+  subnet_ids                       = module.vpc.private_subnets
+  container_image                  = var.container_image
+  container_port                   = var.container_port
+  desired_count                    = 2
+  min_capacity                     = 1
+  max_capacity                     = 4
+  target_group_arn                 = module.alb.target_groups["ecs_app"].arn
+  ingress_source_security_group_id = module.alb_sg.security_group_id
+  enable_autoscaling               = true
 
   environment_variables = {
     ENVIRONMENT = var.environment

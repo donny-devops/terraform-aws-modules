@@ -31,6 +31,9 @@ variable "index_document" {
   }
 }
 
+# Not referenced yet: use custom_error_responses to map 4xx/5xx to a page.
+# Kept so existing callers do not break.
+# tflint-ignore: terraform_unused_declarations
 variable "error_document" {
   description = "Website error document (served on 4xx from origin)."
   type        = string

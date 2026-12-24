@@ -1,7 +1,7 @@
 # Terraform AWS Modules
 
 [![Security Hygiene](https://github.com/donny-devops/terraform-aws-modules/actions/workflows/security-hygiene.yml/badge.svg)](https://github.com/donny-devops/terraform-aws-modules/actions/workflows/security-hygiene.yml)
-[![Terraform](https://img.shields.io/badge/Terraform-1.x-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![Terraform](https://img.shields.io/badge/Terraform-%E2%89%A51.9-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![AWS](https://img.shields.io/badge/AWS-Cloud-232F3E?logo=amazonaws&logoColor=white)](https://aws.amazon.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -28,94 +28,90 @@ Each module aims to be:
 
 ```
 terraform-aws-modules/
+├── bootstrap/                  # S3 remote state + DynamoDB lock table, optional GitHub OIDC deploy role
 ├── modules/
-│   ├── networking/          # vpc, subnet, vpc_endpoints
-│   ├── security/             # iam_role, iam_policy, security_group
-│   ├── compute/              # ec2, asg, ecs_service
-│   ├── storage/              # s3_bucket, rds_instance, dynamodb_table
-│   └── observability/        # cloudwatch_log_group, cloudwatch_alarms
-├── examples/
-│   ├── single-vpc/
-│   ├── ecs-service/
-│   └── static-site-s3-cloudfront/
-└── environments/
-    ├── dev/
-    ├── stage/
-    └── prod/
+│   ├── container-service/      # ECS Fargate service behind an existing ALB target group
+│   ├── serverless-api/         # Lambda + API Gateway (HTTP or REST) + DynamoDB tables
+│   ├── static-website-cdn/     # Private S3 origin + CloudFront (OAC), optional ACM/Route53
+│   ├── vpc/                    # Multi-AZ VPC with public/private subnets and NAT
+│   └── wafv2-secops/           # WAFv2 web ACL with managed rule groups
+├── environments/
+│   ├── dev/                    # VPC + ALB + ECS + RDS reference stack (single NAT)
+│   └── prod/                   # Same stack with HA settings (multi-AZ RDS, more tasks)
+├── examples/complete/          # Composes vpc + serverless-api + static-website-cdn
+├── tests/validate_terraform.py # Lightweight static HCL sanity check
+└── docs/ARCHITECTURE_AND_OPERATIONS.md
 ```
+
+Native `terraform test` suites live next to the configuration they test
+(`bootstrap/tests/`, `modules/container-service/tests/`, `environments/dev/tests/`)
+and use mock providers, so they need no AWS credentials.
 
 ## Requirements
 
-- Terraform CLI 1.5+
-- AWS account and credentials (IAM user or role)
-- Optional: `tflint`, `checkov` / `tfsec`, `pre-commit`
+- Terraform CLI **1.9+** (modules use cross-variable `validation` blocks)
+- AWS provider 5.x
+- AWS credentials only for `plan`/`apply` (not for `validate` or `test`)
+- Optional: `tflint`, `trivy`
 
-## Getting Started
+## Quickstart
 
-```bash
-cd examples/single-vpc
-terraform init
-terraform plan
-terraform apply
-```
+1. Bootstrap remote state (once per account):
 
-## Module Usage Examples
+   ```bash
+   cd bootstrap
+   terraform init
+   terraform apply -var="aws_region=us-east-1"
+   ```
 
-### VPC
+   Or run `bootstrap/bootstrap-backend.sh <region> <bucket-prefix>`, which also writes
+   the backend configuration for the environment roots.
 
-```hcl
-module "vpc" {
-  source = "../modules/networking/vpc"
+2. Deploy an environment:
 
-  name                 = "${var.project}-${var.environment}"
-  cidr_block           = var.vpc_cidr_block
-  az_count             = 3
-  enable_nat_gateways  = true
+   ```bash
+   cd environments/dev
+   cp terraform.tfvars.example terraform.tfvars   # edit values
+   terraform init
+   terraform plan
+   ```
 
-  tags = {
-    Project     = var.project
-    Environment = var.environment
-    ManagedBy   = "terraform"
-  }
-}
-```
+3. Consume a module from another repository (pin a tag or commit):
 
-### S3 Bucket
+   ```hcl
+   module "vpc" {
+     source = "git::https://github.com/donny-devops/terraform-aws-modules.git//modules/vpc?ref=<tag-or-sha>"
 
-```hcl
-module "logs_bucket" {
-  source = "../modules/storage/s3_bucket"
+     name                 = "app-dev"
+     cidr                 = "10.0.0.0/16"
+     azs                  = ["us-east-1a", "us-east-1b"]
+     public_subnet_cidrs  = ["10.0.0.0/24", "10.0.1.0/24"]
+     private_subnet_cidrs = ["10.0.10.0/24", "10.0.11.0/24"]
+   }
+   ```
 
-  bucket_name             = "${var.project}-${var.environment}-logs"
-  versioning_enabled      = true
-  sse_algorithm           = "aws:kms"
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+   See each module's `variables.tf` for the full input list and `examples/complete`
+   for a composed example.
 
-  tags = {
-    Project     = var.project
-    Environment = var.environment
-    DataClass   = "logs"
-  }
-}
-```
+## CI/CD
 
-## Conventions
-
-- Modules accept `project`, `environment`, and naming inputs for consistent resource names.
-- Every resource supports a `tags` map.
-- Defaults favor private networking, encryption, restricted security groups, and least-privilege IAM.
-- Pin module versions when consuming from a registry or Git ref.
+| Workflow | Purpose |
+| --- | --- |
+| `ci.yml` | `terraform fmt`, TFLint, `terraform validate` for every root/module, `terraform test`, Trivy IaC scan, Gitleaks |
+| `deploy.yml` | OIDC-authenticated plan on PRs, apply to dev on `main`, manual prod apply behind the `production` environment. Requires the `AWS_OIDC_ROLE_ARN` secret (output of `bootstrap` with `enable_github_oidc = true`). |
+| `security-hygiene.yml` | Grep-based guard against committed keys and tokens |
 
 ## Development
 
 ```bash
 terraform fmt -recursive
+tflint --init && tflint --recursive
+
+# Validate / test a single root or module
+cd modules/container-service
+terraform init -backend=false
 terraform validate
-tflint
-checkov -d .
+terraform test
 ```
 
 ## License

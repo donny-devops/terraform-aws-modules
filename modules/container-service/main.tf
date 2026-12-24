@@ -1,15 +1,14 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.9.0"
 
   required_providers {
+    # terraform-aws-modules/ecs ~> 5.x uses arguments removed in AWS provider 6.x
     aws = {
       source  = "hashicorp/aws"
-      version = ">= 5.0"
+      version = ">= 5.0, < 6.0"
     }
   }
 }
-
-data "aws_region" "current" {}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ECS Cluster & Fargate Service using terraform-aws-modules/ecs/aws
@@ -87,7 +86,8 @@ module "ecs" {
         }
       }
 
-      subnet_ids = var.subnet_ids
+      subnet_ids         = var.subnet_ids
+      security_group_ids = var.security_group_ids
 
       security_group_rules = {
         alb_ingress = {

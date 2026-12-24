@@ -214,6 +214,18 @@ resource "aws_apigatewayv2_stage" "http" {
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api_http[0].arn
+    format = jsonencode({
+      requestId          = "$context.requestId"
+      sourceIp           = "$context.identity.sourceIp"
+      requestTime        = "$context.requestTime"
+      httpMethod         = "$context.httpMethod"
+      routeKey           = "$context.routeKey"
+      status             = "$context.status"
+      protocol           = "$context.protocol"
+      responseLength     = "$context.responseLength"
+      integrationLatency = "$context.integrationLatency"
+      errorMessage       = "$context.error.message"
+    })
   }
 
   tags = local.common_tags

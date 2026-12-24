@@ -31,71 +31,91 @@ on:
           - apply
 
 permissions:
-  id-token: write   # Required for requesting the JWT from GitHub OIDC provider
-  contents: read    # Required for actions/checkout
-  pull-requests: write # Required for posting plan comments to PRs
+  contents: read
+
+env:
+  TERRAFORM_VERSION: "1.9.8"
+  TF_IN_AUTOMATION: "true"
 
 jobs:
   plan-pr:
     name: Terraform Plan (PR)
-    if: github.event_name == 'pull_request'
+    # Fork PRs never receive secrets or an OIDC token, so skip them.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write      # Request the JWT from the GitHub OIDC provider
+      contents: read       # actions/checkout
+      pull-requests: write # Post plan comments to the PR
+    concurrency:
+      group: tf-plan-${{ github.event.pull_request.number }}-${{ matrix.environment }}
+      cancel-in-progress: true
     strategy:
       matrix:
         environment: [dev, prod]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
           audience: sts.amazonaws.com
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform Init & Plan
         id: plan
+        working-directory: environments/${{ matrix.environment }}
         run: |
-          cd environments/${{ matrix.environment }}
-          terraform init
-          
-          # Run plan with detailed exitcode
+          terraform init -input=false
+
+          # Capture the plan exit code without failing the step immediately
           set +e
-          terraform plan -no-color -out=tfplan > plan_output.txt 2>&1
+          terraform plan -no-color -input=false -out=tfplan > plan_output.txt 2>&1
           PLAN_EXIT_CODE=$?
           set -e
-          
-          echo "exit_code=$PLAN_EXIT_CODE" >> $GITHUB_OUTPUT
-          
-          # Truncate plan output for PR comment if very long
-          PLAN_SUMMARY=$(tail -n 100 plan_output.txt)
+
+          echo "exit_code=$PLAN_EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+          # Truncate plan output for the PR comment; use a random heredoc
+          # delimiter so plan output cannot terminate the multiline value early.
+          DELIM="PLAN_$(openssl rand -hex 16)"
           {
-            echo "summary<<EOF"
-            echo "$PLAN_SUMMARY"
-            echo "EOF"
-          } >> $GITHUB_OUTPUT
+            echo "summary<<$DELIM"
+            tail -n 100 plan_output.txt
+            echo "$DELIM"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Post Plan Comment on Pull Request
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          # Passed through env (not interpolated into the script) to prevent
+          # plan output from being evaluated as JavaScript.
+          PLAN_SUMMARY: ${{ steps.plan.outputs.summary }}
+          TARGET_ENV: ${{ matrix.environment }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const output = `#### Terraform Plan: \`environments/${{ matrix.environment }}\`
-            *Pushed by: @${{ github.actor }}*
-            *Workflow: \`${{ github.workflow }}\`*
+            const fence = '```';
+            const output = [
+              `#### Terraform Plan: \`environments/${process.env.TARGET_ENV}\``,
+              `*Pushed by: @${context.actor}*`,
+              `*Workflow: \`${context.workflow}\`*`,
+              '',
+              `${fence}terraform`,
+              process.env.PLAN_SUMMARY,
+              fence,
+            ].join('\n');
 
-            \`\`\`terraform
-            ${{ steps.plan.outputs.summary }}
-            \`\`\`
-            `;
-
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -106,51 +126,67 @@ jobs:
     name: Apply Development (Main Push)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev' && github.event.inputs.action == 'apply')
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: tf-apply-dev
+      cancel-in-progress: false
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
           audience: sts.amazonaws.com
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform Apply Dev
         run: |
           cd environments/dev
-          terraform init
-          terraform apply -auto-approve
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
 
   apply-prod:
     name: Apply Production (Manual Approval / Dispatch)
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod' && github.event.inputs.action == 'apply'
     runs-on: ubuntu-latest
     environment: production # Uses GitHub Environment protection rules (manual approvals)
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: tf-apply-prod
+      cancel-in-progress: false
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
           audience: sts.amazonaws.com
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
-          terraform_version: "1.7.5"
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform Apply Prod
         run: |
           cd environments/prod
-          terraform init
-          terraform apply -auto-approve
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
