@@ -80,7 +80,7 @@ module "db_sg" {
 
 module "alb" {
   source  = "terraform-aws-modules/alb/aws"
-  version = "~> 9.9"
+  version = "~> 10.5"
 
   name    = "${local.name}-alb"
   vpc_id  = module.vpc.vpc_id
