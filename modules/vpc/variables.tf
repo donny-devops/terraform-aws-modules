@@ -34,11 +34,6 @@ variable "public_subnet_cidrs" {
   type        = list(string)
 
   validation {
-    condition     = length(var.public_subnet_cidrs) == length(var.azs)
-    error_message = "public_subnet_cidrs length must match azs length."
-  }
-
-  validation {
     condition     = alltrue([for c in var.public_subnet_cidrs : can(cidrhost(c, 0))])
     error_message = "All public_subnet_cidrs must be valid IPv4 CIDR blocks."
   }
@@ -47,11 +42,6 @@ variable "public_subnet_cidrs" {
 variable "private_subnet_cidrs" {
   description = "CIDR blocks for private subnets (one per AZ)."
   type        = list(string)
-
-  validation {
-    condition     = length(var.private_subnet_cidrs) == length(var.azs)
-    error_message = "private_subnet_cidrs length must match azs length."
-  }
 
   validation {
     condition     = alltrue([for c in var.private_subnet_cidrs : can(cidrhost(c, 0))])

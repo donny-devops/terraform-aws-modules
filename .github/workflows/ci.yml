@@ -88,6 +88,12 @@ jobs:
           terraform init -backend=false
           terraform validate
 
+      - name: Run VPC Unit Tests
+        if: matrix.directory == 'modules/vpc'
+        run: |
+          cd modules/vpc
+          terraform test -filter=tests/vpc_unit_test.tftest.hcl
+
   unit-tests:
     name: Native Terraform Unit Tests
     runs-on: ubuntu-latest

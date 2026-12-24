@@ -15,6 +15,18 @@ resource "aws_vpc" "this" {
   enable_dns_support   = var.enable_dns_support
 
   tags = merge(local.common_tags, { Name = var.name })
+
+  lifecycle {
+    precondition {
+      condition     = length(var.public_subnet_cidrs) == length(var.azs)
+      error_message = "public_subnet_cidrs length must match azs length."
+    }
+
+    precondition {
+      condition     = length(var.private_subnet_cidrs) == length(var.azs)
+      error_message = "private_subnet_cidrs length must match azs length."
+    }
+  }
 }
 
 # ── Internet Gateway ──────────────────────────────────────────────────────────
