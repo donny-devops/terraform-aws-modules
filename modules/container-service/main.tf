@@ -2,7 +2,6 @@ terraform {
   required_version = ">= 1.9.0"
 
   required_providers {
-    # terraform-aws-modules/ecs ~> 5.x uses arguments removed in AWS provider 6.x
     aws = {
       source  = "hashicorp/aws"
       version = ">= 5.0, < 6.76"
@@ -21,16 +20,13 @@ module "ecs" {
   cluster_name = var.name
 
   # Capacity providers: Fargate primary
-  fargate_capacity_providers = {
+  cluster_capacity_providers = ["FARGATE", "FARGATE_SPOT"]
+  default_capacity_provider_strategy = {
     FARGATE = {
-      default_capacity_provider_strategy = {
-        weight = 100
-      }
+      weight = 100
     }
     FARGATE_SPOT = {
-      default_capacity_provider_strategy = {
-        weight = 0
-      }
+      weight = 0
     }
   }
 
